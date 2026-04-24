@@ -94,3 +94,52 @@ func TestHandlerRejectsMissingKey(t *testing.T) {
 		t.Fatalf("status = %d, want %d", res.Code, http.StatusBadRequest)
 	}
 }
+
+func TestHandlerReturnsInternalServerErrorWhenSetFails(t *testing.T) {
+	handler := NewHandler(failingKV{setErr: errKV})
+
+	req := httptest.NewRequest(http.MethodPut, "/v1/keys/name", strings.NewReader("manan"))
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, req)
+
+	if res.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want %d", res.Code, http.StatusInternalServerError)
+	}
+}
+
+func TestHandlerReturnsInternalServerErrorWhenDeleteFails(t *testing.T) {
+	handler := NewHandler(failingKV{deleteErr: errKV})
+
+	req := httptest.NewRequest(http.MethodDelete, "/v1/keys/name", nil)
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, req)
+
+	if res.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want %d", res.Code, http.StatusInternalServerError)
+	}
+}
+
+type failingKV struct {
+	setErr    error
+	deleteErr error
+}
+
+func (f failingKV) Get(key string) (string, bool) {
+	return "", false
+}
+
+func (f failingKV) Set(key, value string) error {
+	return f.setErr
+}
+
+func (f failingKV) Delete(key string) error {
+	return f.deleteErr
+}
+
+type kvError string
+
+func (e kvError) Error() string {
+	return string(e)
+}
+
+const errKV = kvError("kv failed")

@@ -4,15 +4,19 @@ import (
 	"io"
 	"net/http"
 	"strings"
-
-	"kvstore/internal/store"
 )
 
-type Handler struct {
-	store *store.Store
+type KV interface {
+	Get(key string) (string, bool)
+	Set(key, value string) error
+	Delete(key string) error
 }
 
-func NewHandler(s *store.Store) *Handler {
+type Handler struct {
+	store KV
+}
+
+func NewHandler(s KV) *Handler {
 	return &Handler{store: s}
 }
 
@@ -49,7 +53,11 @@ func (h *Handler) handlePut(w http.ResponseWriter, r *http.Request, key string) 
 		return
 	}
 
-	h.store.Set(key, string(body))
+	if err := h.store.Set(key, string(body)); err != nil {
+		http.Error(w, "failed to persist key", http.StatusInternalServerError)
+		return
+	}
+
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -65,7 +73,11 @@ func (h *Handler) handleGet(w http.ResponseWriter, key string) {
 }
 
 func (h *Handler) handleDelete(w http.ResponseWriter, key string) {
-	h.store.Delete(key)
+	if err := h.store.Delete(key); err != nil {
+		http.Error(w, "failed to persist delete", http.StatusInternalServerError)
+		return
+	}
+
 	w.WriteHeader(http.StatusNoContent)
 }
 
