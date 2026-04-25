@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"kvstore/internal/store"
 )
@@ -128,7 +129,7 @@ func (f failingKV) Get(key string) (string, bool) {
 	return "", false
 }
 
-func (f failingKV) Set(key, value string) error {
+func (f failingKV) Set(key, value string, ttl time.Duration) error {
 	return f.setErr
 }
 
@@ -143,3 +144,37 @@ func (e kvError) Error() string {
 }
 
 const errKV = kvError("kv failed")
+
+func TestHandlerTTLExpiresKey(t *testing.T) {
+	handler := NewHandler(store.New())
+
+	putReq := httptest.NewRequest(http.MethodPut, "/v1/keys/session?ttl=20ms", strings.NewReader("token"))
+	putRes := httptest.NewRecorder()
+	handler.ServeHTTP(putRes, putReq)
+
+	if putRes.Code != http.StatusNoContent {
+		t.Fatalf("PUT status = %d, want %d", putRes.Code, http.StatusNoContent)
+	}
+
+	time.Sleep(30 * time.Millisecond)
+
+	getReq := httptest.NewRequest(http.MethodGet, "/v1/keys/session", nil)
+	getRes := httptest.NewRecorder()
+	handler.ServeHTTP(getRes, getReq)
+
+	if getRes.Code != http.StatusNotFound {
+		t.Fatalf("GET after ttl status = %d, want %d", getRes.Code, http.StatusNotFound)
+	}
+}
+
+func TestHandlerRejectsInvalidTTL(t *testing.T) {
+	handler := NewHandler(store.New())
+
+	req := httptest.NewRequest(http.MethodPut, "/v1/keys/name?ttl=nope", strings.NewReader("manan"))
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, req)
+
+	if res.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", res.Code, http.StatusBadRequest)
+	}
+}

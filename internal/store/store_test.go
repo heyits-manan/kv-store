@@ -1,13 +1,16 @@
 package store
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 type stubLogger struct {
 	appendSetErr    error
 	appendDeleteErr error
 }
 
-func (s stubLogger) AppendSet(key, value string) error {
+func (s stubLogger) AppendSet(key, value string, expiresAt *time.Time) error {
 	return s.appendSetErr
 }
 
@@ -18,7 +21,7 @@ func (s stubLogger) AppendDelete(key string) error {
 func TestSetDoesNotMutateStateWhenLoggingFails(t *testing.T) {
 	kv := NewWithLogger(stubLogger{appendSetErr: errStub})
 
-	if err := kv.Set("name", "manan"); err == nil {
+	if err := kv.Set("name", "manan", 0); err == nil {
 		t.Fatal("Set error = nil, want error")
 	}
 
@@ -29,7 +32,7 @@ func TestSetDoesNotMutateStateWhenLoggingFails(t *testing.T) {
 
 func TestDeleteDoesNotMutateStateWhenLoggingFails(t *testing.T) {
 	kv := NewWithLogger(stubLogger{appendDeleteErr: errStub})
-	kv.RestoreSet("name", "manan")
+	kv.RestoreSet("name", "manan", nil)
 
 	if err := kv.Delete("name"); err == nil {
 		t.Fatal("Delete error = nil, want error")
@@ -48,3 +51,17 @@ func (e stubError) Error() string {
 }
 
 const errStub = stubError("logger failed")
+
+func TestGetReturnsMissingAfterTTLExpires(t *testing.T) {
+	kv := New()
+
+	if err := kv.Set("name", "manan", 20*time.Millisecond); err != nil {
+		t.Fatalf("Set error = %v", err)
+	}
+
+	time.Sleep(30 * time.Millisecond)
+
+	if _, ok := kv.Get("name"); ok {
+		t.Fatal("Get(name) found expired key, want missing")
+	}
+}
