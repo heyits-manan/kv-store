@@ -18,4 +18,5 @@ The server starts on `:8080`.
 curl -X PUT localhost:8080/v1/keys/name -d "manan"
 curl localhost:8080/v1/keys/name
 curl -X DELETE localhost:8080/v1/keys/name
+curl -X PUT "localhost:8080/v1/keys/session?ttl=30s" -d "token"
 ```
