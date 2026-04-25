@@ -26,7 +26,7 @@ func main() {
 	if err := walLog.Replay(func(record wal.Record) error {
 		switch record.Op {
 		case wal.OpSet:
-			kv.RestoreSet(record.Key, record.Value)
+			kv.RestoreSet(record.Key, record.Value, record.ExpiresAt)
 		case wal.OpDelete:
 			kv.RestoreDelete(record.Key)
 		}

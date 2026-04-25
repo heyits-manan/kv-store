@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 )
 
 const (
@@ -16,9 +17,10 @@ const (
 )
 
 type Record struct {
-	Op    string `json:"op"`
-	Key   string `json:"key"`
-	Value string `json:"value,omitempty"`
+	Op        string     `json:"op"`
+	Key       string     `json:"key"`
+	Value     string     `json:"value,omitempty"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 }
 
 type Log struct {
@@ -56,11 +58,12 @@ func (l *Log) Close() error {
 	return err
 }
 
-func (l *Log) AppendSet(key, value string) error {
+func (l *Log) AppendSet(key, value string, expiresAt *time.Time) error {
 	return l.append(Record{
-		Op:    OpSet,
-		Key:   key,
-		Value: value,
+		Op:        OpSet,
+		Key:       key,
+		Value:     value,
+		ExpiresAt: expiresAt,
 	})
 }
 

@@ -1,14 +1,16 @@
 package api
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"strings"
+	"time"
 )
 
 type KV interface {
 	Get(key string) (string, bool)
-	Set(key, value string) error
+	Set(key, value string, ttl time.Duration) error
 	Delete(key string) error
 }
 
@@ -53,7 +55,13 @@ func (h *Handler) handlePut(w http.ResponseWriter, r *http.Request, key string) 
 		return
 	}
 
-	if err := h.store.Set(key, string(body)); err != nil {
+	ttl, err := parseTTL(r)
+	if err != nil {
+		http.Error(w, "invalid ttl", http.StatusBadRequest)
+		return
+	}
+
+	if err := h.store.Set(key, string(body), ttl); err != nil {
 		http.Error(w, "failed to persist key", http.StatusInternalServerError)
 		return
 	}
@@ -93,4 +101,22 @@ func parseKey(path string) (string, bool) {
 	}
 
 	return key, true
+}
+
+func parseTTL(r *http.Request) (time.Duration, error) {
+	raw := r.URL.Query().Get("ttl")
+	if raw == "" {
+		return 0, nil
+	}
+
+	ttl, err := time.ParseDuration(raw)
+	if err != nil {
+		return 0, err
+	}
+
+	if ttl <= 0 {
+		return 0, errors.New("ttl must be positive")
+	}
+
+	return ttl, nil
 }
